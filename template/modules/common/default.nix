@@ -14,5 +14,5 @@
 
   networking.firewall.enable = lib.mkDefault true;
 
-  system.stateVersion = lib.mkDefault "25.11";
+  system.stateVersion = lib.mkDefault "26.11";
 }
