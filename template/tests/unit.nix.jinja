@@ -1,0 +1,67 @@
+{ inputs, lib }:
+let
+  myLib = import ../lib { inherit lib; };
+  defaultCfg = inputs.self.nixosConfigurations."{{ default_host }}".config;
+
+  evalWith =
+    extraModule:
+    (inputs.nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      specialArgs = { inherit inputs; };
+      modules = [
+        inputs.sops-nix.nixosModules.sops
+        ../modules/common
+        ../hosts/{{ default_host }}
+        extraModule
+      ];
+    }).config;
+in
+{
+  testDefaultHostZeroWarnings = {
+    expr = defaultCfg.warnings;
+    expected = [ ];
+  };
+
+  testDefaultHostFirewallEnabled = {
+    expr = defaultCfg.networking.firewall.enable;
+    expected = true;
+  };
+
+  testDefaultHostAllAssertionsPass = {
+    expr = myLib.failingAssertions defaultCfg;
+    expected = [ ];
+  };
+
+  testRejectsNixOSWarnings = {
+    expr = lib.length (
+      myLib.failingAssertions (evalWith {
+        warnings = [ "intentional test warning" ];
+      })
+    );
+    expected = 1;
+  };
+
+  testRejectsPlaintextUserPassword = {
+    expr = lib.length (
+      myLib.failingAssertions (evalWith {
+        users.users.insecure = {
+          isNormalUser = true;
+          password = "plaintext-forbidden"; # gitleaks:allow
+        };
+      })
+    );
+    expected = 1;
+  };
+
+  testRejectsSshPermitRootLogin = {
+    expr = lib.length (
+      myLib.failingAssertions (evalWith {
+        services.openssh = {
+          enable = true;
+          settings.PermitRootLogin = "yes";
+        };
+      })
+    );
+    expected = 1;
+  };
+}

@@ -1,0 +1,7 @@
+eval:flake-and-unit:
+  extends: .nix-base
+  stage: eval
+  needs:
+    - lint:static-and-policy
+  script:
+    - nix develop --command ./scripts/verify-nix.sh --eval

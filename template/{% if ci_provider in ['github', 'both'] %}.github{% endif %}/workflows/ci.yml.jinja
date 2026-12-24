@@ -1,0 +1,61 @@
+name: Nix CI
+
+on:
+  pull_request: {}
+  push:
+    branches:
+      - "{{ default_branch }}"
+  schedule:
+    - cron: "0 4 * * 1"
+
+permissions: {}
+
+concurrency:
+  group: {% raw %}${{ github.workflow }}-${{ github.ref }}{% endraw %}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Static Analysis and Policy
+    permissions:
+      contents: read
+    uses: ./.github/workflows/lint.yml
+
+  eval:
+    name: Flake Eval and Unit Tests
+    needs:
+      - lint
+    permissions:
+      contents: read
+    uses: ./.github/workflows/eval.yml
+
+  test-vm:
+    name: NixOS VM Smoke Tests
+    needs:
+      - eval
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test-vm.yml
+
+  build:
+    name: Build All Outputs
+    needs:
+      - eval
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build.yml
+{%- if binary_cache == "cachix" %}
+    secrets:
+      CACHIX_AUTH_TOKEN: {% raw %}${{ secrets.CACHIX_AUTH_TOKEN }}{% endraw %}
+{%- elif binary_cache == "attic" %}
+    secrets:
+      ATTIC_TOKEN: {% raw %}${{ secrets.ATTIC_TOKEN }}{% endraw %}
+{%- endif %}
+
+  security:
+    name: SBOM and CVE Scan
+    needs:
+      - build
+    permissions:
+      contents: read
+    uses: ./.github/workflows/security.yml

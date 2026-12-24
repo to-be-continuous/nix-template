@@ -1,0 +1,66 @@
+_subdirectory: template
+_templates_suffix: .jinja
+_answers_file: .copier-answers.nix.yml
+
+project_name:
+  type: str
+  help: Nom du projet (identique à template-base)
+
+project_description:
+  type: str
+  default: Strict NixOS flake configuration
+  help: Description courte pour flake.nix
+
+default_branch:
+  type: str
+  default: main
+  help: Branche principale pour les règles CI
+
+default_host:
+  type: str
+  default: default-host
+  help: Nom de la première configuration NixOS dans hosts/
+
+custom_packages_flake_url:
+  type: str
+  default: ""
+  help: "URL du flake de paquets custom (optionnel, ex: github:to-be-continuous/nix-packages)"
+
+ci_provider:
+  type: str
+  choices:
+    - gitlab
+    - github
+    - both
+    - none
+  default: both
+  help: Plateforme(s) CI à générer
+
+gitlab_kvm_tag:
+  type: str
+  default: kvm
+  when: "{{ ci_provider in ['gitlab', 'both'] }}"
+  help: Tag du runner GitLab disposant de /dev/kvm pour les tests VM
+
+binary_cache:
+  type: str
+  choices:
+    - none
+    - cachix
+    - attic
+    - harmonia
+    - niks3
+  default: cachix
+  help: Cache binaire externe utilisé en CI
+
+_message_after_copy: |
+  Socle Nix strict initialisé pour {{ project_name }}.
+  Prochaines étapes :
+    1. Si pas déjà fait, appliquer template-base avec :
+         lint_command="./scripts/verify-nix.sh --lint"
+         test_command="./scripts/verify-nix.sh --eval"
+    2. Initialiser git (requis par les flakes) et générer le lockfile :
+         git init && git add . && nix flake update
+    3. Activer les hooks Git : lefthook install
+    4. Lancer toutes les portes qualité :
+         nix develop --command ./scripts/verify-nix.sh --all

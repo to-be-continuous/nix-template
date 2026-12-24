@@ -1,0 +1,31 @@
+name: Flake Eval and Unit Tests
+
+on:
+  workflow_call: {}
+
+permissions: {}
+
+jobs:
+  eval:
+    name: Evaluate Flake and Unit Tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      NIX_ABORT_ON_WARN: "true"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
+
+      - name: Check flake.lock health
+        uses: DeterminateSystems/flake-checker-action@786422608c7bded2bbc9741ad9f91356842bf520  # v14
+        with:
+          fail-mode: true
+
+      - name: Run eval and unit test gates
+        run: nix develop --command ./scripts/verify-nix.sh --eval

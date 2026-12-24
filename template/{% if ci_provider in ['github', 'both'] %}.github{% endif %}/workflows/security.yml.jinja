@@ -1,0 +1,33 @@
+name: SBOM and CVE Scan
+
+on:
+  workflow_call: {}
+
+permissions: {}
+
+jobs:
+  sbom-cve:
+    name: Generate CycloneDX SBOM and Scan CVEs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
+
+      - name: Generate SBOM and scan vulnerabilities
+        run: |
+          nix run github:tiiuae/sbomnix -- .#nixosConfigurations.{{ default_host }}.config.system.build.toplevel --cdx=sbom.cdx.json
+          nix run github:tiiuae/sbomnix#vulnxscan -- sbom.cdx.json
+
+      - name: Upload CycloneDX SBOM artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: nix-sbom-cyclonedx
+          path: sbom.cdx.json
+          retention-days: 30

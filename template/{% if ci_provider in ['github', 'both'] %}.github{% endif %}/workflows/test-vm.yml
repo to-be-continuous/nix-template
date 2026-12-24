@@ -1,0 +1,33 @@
+name: NixOS VM Tests
+
+on:
+  workflow_call: {}
+
+permissions: {}
+
+jobs:
+  test-vm:
+    name: Run NixOS VM Smoke Test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      NIX_ABORT_ON_WARN: "true"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Enable KVM for NixOS VM tests
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo usermod -aG kvm "$USER"
+
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
+
+      - name: Run VM smoke tests
+        run: nix develop --command ./scripts/verify-nix.sh --vm

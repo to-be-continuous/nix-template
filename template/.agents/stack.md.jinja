@@ -1,0 +1,23 @@
+# Stack Rules — Nix ({{ project_name }})
+
+Complète `AGENTS.md` sans le remplacer.
+
+## Commands
+
+- Fast lint gate: `./scripts/verify-nix.sh --lint`
+- Eval & unit gate: `./scripts/verify-nix.sh --eval`
+- VM test gate (KVM): `./scripts/verify-nix.sh --vm`
+- Full gate: `./scripts/verify-nix.sh --all`
+- Format all files: `nix fmt`
+- Closure diff: `nvd diff <old> <new>`
+
+## Strict Nix Rules (Zero Tolerance)
+
+- Zero warnings: `abort-on-warn = true` and `config.warnings == []` are enforced at evaluation time.
+- Never disable rules in `statix.toml` or suppress `deadnix` / `nixf-tidy` diagnostics without explicit justification.
+- Never bypass `modules/common/assertions.nix`.
+- Avoid `with pkgs;` (use explicit `pkgs.<attr>` or `inherit (pkgs) ...`) to keep `nixf-tidy` clean.
+- Store all SOPS secrets under `secrets/*.sops.yaml` and never commit plaintext secrets, `.env`, or `.key` files.
+- Keep custom software packages in the dedicated packages flake, not inline derivations in `hosts/`.
+- Validate CI edits locally before pushing (`check-jsonschema --builtin-schema gitlab-ci`, `actionlint`, `zizmor --persona=pedantic`).
+- Stop after 3 consecutive failures on the same Nix evaluation/build error and report the exact `--show-trace` blocker.

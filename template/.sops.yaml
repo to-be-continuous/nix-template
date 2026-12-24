@@ -1,0 +1,10 @@
+# Replace placeholder age public keys before encrypting secrets with `sops`.
+# Always store encrypted secrets under `secrets/*.sops.yaml` (never `.env` or `.key`).
+keys:
+  - &admin age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p
+
+creation_rules:
+  - path_regex: ^secrets/.*\.sops\.yaml$
+    key_groups:
+      - age:
+          - *admin

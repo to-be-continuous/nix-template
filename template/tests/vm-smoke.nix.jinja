@@ -1,0 +1,34 @@
+{ pkgs, inputs }:
+pkgs.testers.runNixOSTest {
+  name = "{{ project_name }}-vm-smoke";
+
+  nodes.machine = { lib, ... }: {
+    imports = [
+      inputs.sops-nix.nixosModules.sops
+      ../modules/common
+      ../hosts/{{ default_host }}
+    ];
+
+    # Override disk/bootloader defaults for ephemeral QEMU test VM.
+    boot.loader.systemd-boot.enable = lib.mkForce false;
+    virtualisation.memorySize = 1024;
+  };
+
+  testScript = ''
+    machine.start()
+    machine.wait_for_unit("multi-user.target")
+
+    # 1. Zero tolerance on systemd state (no failed or degraded units).
+    status = machine.succeed("systemctl is-system-running").strip()
+    assert status == "running", (
+        f"Expected systemd 'running', got '{status}': "
+        + machine.succeed("systemctl --failed --no-pager")
+    )
+
+    # 2. Verify firewall is active.
+    machine.succeed("systemctl is-active firewall.service")
+
+    # 3. Record listening sockets for audit visibility.
+    print(machine.succeed("ss -tulnp"))
+  '';
+}

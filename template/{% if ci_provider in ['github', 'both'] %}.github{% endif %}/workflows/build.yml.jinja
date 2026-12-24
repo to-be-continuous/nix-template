@@ -1,0 +1,59 @@
+name: Build All Outputs
+
+on:
+  workflow_call:
+{%- if binary_cache == "cachix" %}
+    secrets:
+      CACHIX_AUTH_TOKEN:
+        required: false
+{%- elif binary_cache == "attic" %}
+    secrets:
+      ATTIC_TOKEN:
+        required: false
+{%- else %} {}
+{%- endif %}
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build Checks and NixOS Toplevel
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      NIX_ABORT_ON_WARN: "true"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Nix
+        uses: ./.github/actions/setup-nix
+{%- if binary_cache == "cachix" %}
+        with:
+          cachix-name: {% raw %}${{ vars.CACHIX_CACHE_NAME }}{% endraw %}
+          cachix-auth-token: {% raw %}${{ secrets.CACHIX_AUTH_TOKEN }}{% endraw %}
+{%- elif binary_cache == "attic" %}
+        with:
+          attic-endpoint: {% raw %}${{ vars.ATTIC_ENDPOINT }}{% endraw %}
+          attic-token: {% raw %}${{ secrets.ATTIC_TOKEN }}{% endraw %}
+          attic-cache-name: {% raw %}${{ vars.ATTIC_CACHE_NAME }}{% endraw %}
+{%- elif binary_cache == "harmonia" %}
+        with:
+          harmonia-url: {% raw %}${{ vars.HARMONIA_URL }}{% endraw %}
+          harmonia-public-key: {% raw %}${{ vars.HARMONIA_PUBLIC_KEY }}{% endraw %}
+{%- elif binary_cache == "niks3" %}
+        with:
+          niks3-url: {% raw %}${{ vars.NIKS3_URL }}{% endraw %}
+          niks3-public-key: {% raw %}${{ vars.NIKS3_PUBLIC_KEY }}{% endraw %}
+{%- endif %}
+
+      - name: Build all checks with nix-fast-build
+        run: nix run nixpkgs#nix-fast-build -- --no-nom --option abort-on-warn true
+
+      - name: Build default host toplevel and print closure size
+        run: |
+          nix build .#nixosConfigurations.{{ default_host }}.config.system.build.toplevel --out-link result-host
+          nix path-info -Sh ./result-host

@@ -1,0 +1,20 @@
+build:all-outputs:
+  extends: .nix-base
+  stage: build
+  needs:
+    - eval:flake-and-unit
+  script:
+    - nix run nixpkgs#nix-fast-build -- --no-nom --option abort-on-warn true
+    - nix build .#nixosConfigurations.{{ default_host }}.config.system.build.toplevel --out-link result-host
+    - nix path-info -Sh ./result-host
+{%- if binary_cache == "cachix" %}
+    - |
+      if [ -n "${CACHIX_AUTH_TOKEN:-}" ] && [ -n "${CACHIX_CACHE_NAME:-}" ]; then
+        cachix push "$CACHIX_CACHE_NAME" ./result-host
+      fi
+{%- elif binary_cache == "attic" %}
+    - |
+      if [ -n "${ATTIC_TOKEN:-}" ] && [ -n "${ATTIC_CACHE_NAME:-}" ]; then
+        attic push "$ATTIC_CACHE_NAME" ./result-host
+      fi
+{%- endif %}

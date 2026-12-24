@@ -1,0 +1,125 @@
+{
+  description = "{{ project_description }}";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    treefmt-nix = {
+      url = "github:numtide/treefmt-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+{%- if custom_packages_flake_url %}
+    custom-packages = {
+      url = "{{ custom_packages_flake_url }}";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+{%- endif %}
+  };
+
+  outputs =
+    inputs@{ flake-parts, ... }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [ inputs.treefmt-nix.flakeModule ];
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+
+      perSystem = { pkgs, ... }: {
+        treefmt = import ./treefmt.nix;
+
+        devShells.default = pkgs.mkShellNoCC {
+          packages = [
+            pkgs.actionlint
+            pkgs.age
+            pkgs.betterleaks
+            pkgs.check-jsonschema
+            pkgs.deadnix
+            pkgs.flake-checker
+            pkgs.jq
+            pkgs.lefthook
+            pkgs.nix-fast-build
+            pkgs.nix-output-monitor
+            pkgs.nix-unit
+            pkgs.nixf
+            pkgs.nixfmt
+            pkgs.nvd
+            pkgs.shellcheck
+            pkgs.shfmt
+            pkgs.sops
+            pkgs.statix
+            pkgs.taplo
+            pkgs.yamlfmt
+            pkgs.yamllint
+            pkgs.zizmor
+          ];
+          shellHook = ''
+            if [ -d .git ] && [ -f lefthook.yml ]; then
+              lefthook install >/dev/null 2>&1 || true
+            fi
+          '';
+        };
+
+        checks = {
+          statix = pkgs.runCommand "check-statix" { } ''
+            ${pkgs.statix}/bin/statix check ${inputs.self}
+            touch "$out"
+          '';
+
+          deadnix = pkgs.runCommand "check-deadnix" { } ''
+            ${pkgs.deadnix}/bin/deadnix --fail ${inputs.self}
+            touch "$out"
+          '';
+
+          nixf-tidy =
+            pkgs.runCommand "check-nixf-tidy"
+              {
+                nativeBuildInputs = [
+                  pkgs.jq
+                  pkgs.nixf
+                ];
+              }
+              ''
+                cd ${inputs.self}
+                bash ./scripts/check-nixf.sh
+                touch "$out"
+              '';
+
+          sops-encrypted = pkgs.runCommand "check-sops-encrypted" { } ''
+            cd ${inputs.self}
+            bash ./scripts/check-sops.sh
+            touch "$out"
+          '';
+        }
+        // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          vm-smoke = import ./tests/vm-smoke.nix { inherit pkgs inputs; };
+        };
+      };
+
+      flake = {
+        lib = import ./lib { inherit (inputs.nixpkgs) lib; };
+
+        tests = import ./tests/unit.nix {
+          inherit inputs;
+          inherit (inputs.nixpkgs) lib;
+        };
+
+        nixosConfigurations."{{ default_host }}" = inputs.nixpkgs.lib.nixosSystem {
+          system = "x86_64-linux";
+          specialArgs = { inherit inputs; };
+          modules = [
+            inputs.sops-nix.nixosModules.sops
+{%- if custom_packages_flake_url %}
+            { nixpkgs.overlays = [ inputs.custom-packages.overlays.default ]; }
+{%- endif %}
+            ./modules/common
+            ./hosts/{{ default_host }}
+          ];
+        };
+      };
+    };
+}

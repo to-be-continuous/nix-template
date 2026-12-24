@@ -1,0 +1,9 @@
+test:nixos-vm:
+  extends: .nix-base
+  stage: test-vm
+  needs:
+    - eval:flake-and-unit
+  tags:
+    - {{ gitlab_kvm_tag }}
+  script:
+    - nix develop --command ./scripts/verify-nix.sh --vm
