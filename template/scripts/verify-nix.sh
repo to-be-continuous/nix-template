@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export NIX_ABORT_ON_WARN=true
 MODE="${1:---lint}"
 
 run_quiet() {
@@ -10,7 +11,7 @@ run_quiet() {
   if ! out="$("$@" 2>&1)"; then
     echo "FAIL [$label]: $*"
     echo "$out"
-    exit 1
+    return 1
   fi
   echo "PASS [$label]"
 }
@@ -25,44 +26,50 @@ run_shellcheck() {
 
 run_gitlab_schema() {
   shopt -s nullglob
-  local files=(.gitlab-ci.yml .gitlab/ci/*.yml)
+  local files=()
+  if [[ -f .gitlab-ci.yml ]]; then
+    files+=(.gitlab-ci.yml)
+  fi
+  files+=(.gitlab/ci/*.yml)
   if ((${#files[@]} > 0)); then
     check-jsonschema --builtin-schema gitlab-ci "${files[@]}"
   fi
 }
 
 run_lint() {
-  run_quiet "treefmt" nix fmt -- --fail-on-change
-  run_quiet "statix" statix check .
-  run_quiet "deadnix" deadnix --fail .
-  run_quiet "nixf-tidy" ./scripts/check-nixf.sh
-  run_quiet "shellcheck" run_shellcheck
-  run_quiet "yamllint" yamllint -s .
-  run_quiet "sops-check" ./scripts/check-sops.sh
-  run_quiet "secrets" betterleaks dir . --redact
+  local failed=0
+
+  run_quiet "treefmt" nix fmt -- --fail-on-change || failed=1
+  run_quiet "statix" statix check . || failed=1
+  run_quiet "deadnix" deadnix --fail . || failed=1
+  run_quiet "nixf-tidy" ./scripts/check-nixf.sh || failed=1
+  run_quiet "shellcheck" run_shellcheck || failed=1
+  run_quiet "yamllint" yamllint -s . || failed=1
+  run_quiet "sops-check" ./scripts/check-sops.sh || failed=1
+  run_quiet "secrets" betterleaks dir . --redact || failed=1
 
   if [[ -f .gitlab-ci.yml || -d .gitlab/ci ]]; then
-    run_quiet "gitlab-ci-schema" run_gitlab_schema
+    run_quiet "gitlab-ci-schema" run_gitlab_schema || failed=1
   fi
 
   if [[ -d .github ]]; then
-    run_quiet "actionlint" actionlint
-    run_quiet "zizmor" zizmor --persona=pedantic .github
+    run_quiet "actionlint" actionlint || failed=1
+    run_quiet "zizmor" zizmor --persona=pedantic .github || failed=1
   fi
+
+  return "$failed"
 }
 
 run_eval() {
-  export NIX_ABORT_ON_WARN=true
   run_quiet "flake-checker" flake-checker --fail-mode
   run_quiet "nix-unit" nix-unit --flake .#tests
   run_quiet "flake-eval" nix flake check --all-systems --no-build --option abort-on-warn true
 }
 
 run_vm() {
-  export NIX_ABORT_ON_WARN=true
   if [[ ! -e /dev/kvm ]]; then
     echo "FAIL [vm-tests]: /dev/kvm absent (refus d'emulation logicielle lente)."
-    exit 1
+    return 1
   fi
   run_quiet "vm-smoke" nix build .#checks.x86_64-linux.vm-smoke --option abort-on-warn true --print-build-logs
 }
