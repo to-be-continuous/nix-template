@@ -4,27 +4,27 @@ _answers_file: .copier-answers.nix.yml
 
 project_name:
   type: str
-  help: Nom du projet (identique à template-base)
+  help: Project name (matches template-base)
 
 project_description:
   type: str
   default: Strict NixOS flake configuration
-  help: Description courte pour flake.nix
+  help: Short description for flake.nix
 
 default_branch:
   type: str
   default: main
-  help: Branche principale pour les règles CI
+  help: Default branch for CI rules
 
 default_host:
   type: str
   default: default-host
-  help: Nom de la première configuration NixOS dans hosts/
+  help: Name of the first NixOS configuration in hosts/
 
 custom_packages_flake_url:
   type: str
   default: ""
-  help: "URL du flake de paquets custom (optionnel, ex: github:to-be-continuous/nix-packages)"
+  help: "Custom packages flake URL (optional, for example github:to-be-continuous/nix-packages)"
 
 ci_provider:
   type: str
@@ -34,13 +34,13 @@ ci_provider:
     - both
     - none
   default: both
-  help: Plateforme(s) CI à générer
+  help: CI platform(s) to generate
 
 gitlab_kvm_tag:
   type: str
   default: kvm
   when: "{{ ci_provider in ['gitlab', 'both'] }}"
-  help: Tag du runner GitLab disposant de /dev/kvm pour les tests VM
+  help: GitLab runner tag with /dev/kvm access for VM tests
 
 binary_cache:
   type: str
@@ -51,16 +51,16 @@ binary_cache:
     - harmonia
     - niks3
   default: cachix
-  help: Cache binaire externe utilisé en CI
+  help: External binary cache used in CI
 
 _message_after_copy: |
-  Socle Nix strict initialisé pour {{ project_name }}.
-  Prochaines étapes :
-    1. Si pas déjà fait, appliquer template-base avec :
+  Strict Nix foundation initialized for {{ project_name }}.
+  Next steps:
+    1. If not already done, apply template-base with:
          lint_command="./scripts/verify-nix.sh --lint"
          test_command="./scripts/verify-nix.sh --eval"
-    2. Initialiser git (requis par les flakes) et générer le lockfile :
+    2. Initialize Git (required by Nix flakes) and generate the lockfile:
          git init && git add . && nix flake update
-    3. Activer les hooks Git : lefthook install
-    4. Lancer toutes les portes qualité :
+    3. Enable Git hooks: lefthook install
+    4. Run all quality gates:
          nix develop --command ./scripts/verify-nix.sh --all

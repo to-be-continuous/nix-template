@@ -68,7 +68,7 @@ run_eval() {
 
 run_vm() {
   if [[ ! -e /dev/kvm ]]; then
-    echo "FAIL [vm-tests]: /dev/kvm absent (refus d'emulation logicielle lente)."
+    echo "FAIL [vm-tests]: /dev/kvm is not available (slow software emulation is not allowed)."
     return 1
   fi
   run_quiet "vm-smoke" nix build .#checks.x86_64-linux.vm-smoke --option abort-on-warn true --print-build-logs
