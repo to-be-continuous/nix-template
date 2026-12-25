@@ -1,41 +1,41 @@
 # nix-template
 
-Template Copier générique et ultra-strict pour tout dépôt Nix / NixOS (compatible en superposition avec `template-base` sans submodule).
+Generic, strict Copier template for Nix and NixOS repositories. It overlays cleanly on top of `template-base` with no Git submodules.
 
-## Ce qu’il fournit
+## What It Includes
 
-- **Architecture `flake-parts` modulaire** (`modules/common/`, `hosts/`, `lib/`, `tests/`).
-- **`sops-nix` natif** (`.sops.yaml`, `modules/common/sops.nix`, gate anti-secret non chiffré `scripts/check-sops.sh`).
-- **Tests VM KVM obligatoires** (`testers.runNixOSTest` avec tolérance zéro sur l’état systemd et le pare-feu) + tests unitaires **`nix-unit`**.
-- **6 couches de *quality gates* bloquantes** via `./scripts/verify-nix.sh` (`--lint`, `--eval`, `--vm`, `--all`) :
-  1. Formatage strict (`treefmt-nix` : `nixfmt` RFC 166, `shfmt`, `yamlfmt`, `taplo`).
-  2. Analyse statique Nix (`statix` avec 0 règle désactivée, `deadnix --fail`, `nixf-tidy --variable-lookup`).
-  3. Analyse des scripts & YAML (`shellcheck --severity=style`, `yamllint -s`, `check-jsonschema --builtin-schema gitlab-ci`, `actionlint`, `zizmor --persona=pedantic`).
-  4. Secrets & SOPS (`betterleaks` + `scripts/check-sops.sh`).
-  5. Évaluation zéro-warning (`abort-on-warn = true`, `config.warnings == []`, assertions de sécurité NixOS, `nix-unit`, `flake-checker`).
-  6. VM KVM, build complet (`nix-fast-build`), taille de closure (`nvd` / `nix path-info`) et SBOM CycloneDX + CVE (`sbomnix` / `vulnxscan`).
-- **Pipelines CI modulaires** : `.gitlab-ci.yml` + `.gitlab/ci/*.yml` et/ou `.github/workflows/*.yml` + `.github/actions/setup-nix/`.
-- **Support d’un dépôt de paquets custom** (overlay consommé via input flake avec `nixpkgs.follows`).
+- **Modular `flake-parts` architecture**: `modules/common/`, `hosts/`, `lib/`, and `tests/`.
+- **Native `sops-nix` support**: `.sops.yaml`, `modules/common/sops.nix`, and `scripts/check-sops.sh` to block unencrypted secrets.
+- **Mandatory KVM VM tests**: `testers.runNixOSTest` with zero tolerance for failed systemd units or firewall errors, plus **`nix-unit`** unit tests.
+- **Six blocking quality-gate layers** through `./scripts/verify-nix.sh` (`--lint`, `--eval`, `--vm`, `--all`):
+  1. Strict formatting (`treefmt-nix`: `nixfmt` RFC 166, `shfmt`, `yamlfmt`, `taplo`).
+  2. Static Nix analysis (`statix` with zero disabled rules, `deadnix --fail`, `nixf-tidy --variable-lookup`).
+  3. Script and YAML analysis (`shellcheck --severity=style`, `yamllint -s`, `check-jsonschema --builtin-schema gitlab-ci`, `actionlint`, `zizmor --persona=pedantic`).
+  4. Secrets and SOPS (`betterleaks` and `scripts/check-sops.sh`).
+  5. Zero-warning evaluation (`abort-on-warn = true`, `config.warnings == []`, NixOS security assertions, `nix-unit`, `flake-checker`).
+  6. KVM VM tests, full build (`nix-fast-build`), closure size (`nvd` / `nix path-info`), and CycloneDX SBOM + CVE scans (`sbomnix` / `vulnxscan`).
+- **Modular CI pipelines**: `.gitlab-ci.yml` with `.gitlab/ci/*.yml`, `.github/workflows/*.yml` with `.github/actions/setup-nix/`, or both.
+- **Custom packages repository support**: consumes an overlay through a flake input with `nixpkgs.follows`.
 
-## Utilisation avec `template-base`
+## Use with `template-base`
 
 ```bash
-# 1. Appliquer le harness générique
-copier copy gh:to-be-continuous/template-base ./mon-projet \
+# 1. Apply the base harness
+copier copy gh:to-be-continuous/template-base ./my-project \
   -d lint_command="./scripts/verify-nix.sh --lint" \
   -d test_command="./scripts/verify-nix.sh --eval"
 
-# 2. Superposer nix-template (zéro conflit de fichiers)
-copier copy gh:to-be-continuous/nix-template ./mon-projet
+# 2. Overlay nix-template (zero file conflicts)
+copier copy gh:to-be-continuous/nix-template ./my-project
 
-# 3. Initialiser Git, lockfile et hooks
-cd ./mon-projet
+# 3. Initialize Git, lockfile, and hooks
+cd ./my-project
 git init && git add . && nix flake update
 nix develop --command lefthook install
 nix develop --command ./scripts/verify-nix.sh --all
 ```
 
-## Mise à jour indépendante
+## Independent Updates
 
 ```bash
 copier update -a .copier-answers.yml
